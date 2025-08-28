@@ -1,0 +1,48 @@
+# 抓鬼游戏 Unity 项目设置建议
+
+## Unity版本
+推荐使用：Unity 2022.3 LTS (长期支持版本)
+- 稳定性好，适合新手
+- 2D工具链完善
+- 移动平台支持成熟
+
+## 项目设置建议
+
+### Platform Settings 平台设置
+- Target Platform: Android + iOS
+- Minimum API Level: Android 7.0 (API 24)
+- iOS Deployment Target: 12.0
+- Architecture: ARM64
+
+### Quality Settings 质量设置
+- 创建多个质量级别：Low, Medium, High
+- 适配不同性能的移动设备
+- 重点优化渲染管线
+
+### Player Settings 播放器设置
+- Company Name: [您的公司名]
+- Product Name: 抓鬼 ZhuaGui
+- Bundle Identifier: com.yourcompany.zhuagui
+- Version: 0.1.0
+
+### Graphics Settings 图形设置
+- Rendering Pipeline: Universal Render Pipeline (URP)
+- 针对移动设备优化的2D渲染
+- 支持高质量的2D特效
+
+### Audio Settings 音频设置
+- 音频压缩格式优化
+- 背景音乐：OGG格式
+- 音效：WAV格式（短音效）
+
+### Build Settings 构建设置
+- Compression Method: LZ4 (快速启动)
+- Strip Engine Code: 勾选 (减小包体)
+- Script Backend: IL2CPP (性能优化)
+
+## 必装插件推荐
+1. DOTween - 动画补间
+2. 2D Animation - 2D骨骼动画
+3. Cinemachine - 摄像机控制
+4. Addressables - 资源管理
+5. Unity Analytics - 数据统计
