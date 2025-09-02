@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抓鬼游戏 - UI优化版</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        #game-container {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            overflow: hidden;
+        }
+        
+        .game-info {
+            position: absolute;
+            bottom: -80px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .game-info h3 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .game-info p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+            margin: 2px 0;
+        }
+        
+        /* 加载动画 */
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            transition: opacity 0.5s ease-out;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top: 4px solid #FFD700;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            color: white;
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="loading-overlay" id="loadingOverlay">
+            <div class="loading-spinner"></div>
+            <div class="loading-text">🎮 加载中...</div>
+        </div>
+    </div>
+    
+    <div class="game-info">
+        <h3>🎯 抓鬼游戏 - UI优化版</h3>
+        <p>✨ 现代化界面设计，流畅交互体验</p>
+        <p>🎨 精美动画效果，沉浸式游戏体验</p>
+    </div>
+
+    <!-- 引入Phaser.js -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    
+    <script>
+        // UI主题配置
+        const UI_THEME = {
+            colors: {
+                primary: 0x3498db,
+                secondary: 0x2c3e50,
+                success: 0x27ae60,
+                warning: 0xf39c12,
+                danger: 0xe74c3c,
+                info: 0x9b59b6,
+                dark: 0x2c3e50,
+                light: 0xecf0f1,
+                gold: 0xffd700,
+                silver: 0xc0c0c0,
+                bronze: 0xcd7f32
+            },
+            gradients: {
+                panel: { from: 0x34495e, to: 0x2c3e50 },
+                button: { from: 0x3498db, to: 0x2980b9 },
+                success: { from: 0x27ae60, to: 0x229954 },
+                warning: { from: 0xf39c12, to: 0xe67e22 },
+                danger: { from: 0xe74c3c, to: 0xc0392b }
+            },
+            fonts: {
+                title: { fontSize: '24px', fontWeight: 'bold' },
+                subtitle: { fontSize: '18px', fontWeight: '600' },
+                body: { fontSize: '14px', fontWeight: '400' },
+                small: { fontSize: '12px', fontWeight: '400' },
+                tiny: { fontSize: '10px', fontWeight: '400' }
+            },
+            spacing: {
+                xs: 4,
+                sm: 8,
+                md: 12,
+                lg: 16,
+                xl: 20,
+                xxl: 24
+            },
+            borderRadius: {
+                sm: 4,
+                md: 8,
+                lg: 12,
+                xl: 16
+            },
+            shadows: {
+                sm: { offsetX: 0, offsetY: 2, blur: 4, color: 0x000000, alpha: 0.2 },
+                md: { offsetX: 0, offsetY: 4, blur: 8, color: 0x000000, alpha: 0.3 },
+                lg: { offsetX: 0, offsetY: 8, blur: 16, color: 0x000000, alpha: 0.4 }
+            }
+        };
+
+        // UI组件库
+        class UIComponents {
+            constructor(scene) {
+                this.scene = scene;
+            }
+            
+            // 创建现代化按钮
+            createButton(x, y, width, height, text, style = {}) {
+                const config = {
+                    color: UI_THEME.colors.primary,
+                    hoverColor: UI_THEME.colors.secondary,
+                    textColor: 0xffffff,
+                    fontSize: '14px',
+                    fontWeight: 'bold',
+                    borderRadius: UI_THEME.borderRadius.md,
+                    ...style
+                };
+                
+                const button = this.scene.add.container(x, y);
+                
+                // 背景
+                const bg = this.scene.add.graphics();
+                bg.fillStyle(config.color, 0.9);
+                bg.fillRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                
+                // 文字
+                const textObj = this.scene.add.text(0, 0, text, {
+                    fontSize: config.fontSize,
+                    fill: `#${config.textColor.toString(16).padStart(6, '0')}`,
+                    fontWeight: config.fontWeight
+                }).setOrigin(0.5);
+                
+                // 添加到容器
+                button.add([bg, textObj]);
+                button.setSize(width, height);
+                button.setInteractive();
+                
+                // 悬停效果
+                button.on('pointerover', () => {
+                    this.scene.tweens.add({
+                        targets: button,
+                        scaleX: 1.05,
+                        scaleY: 1.05,
+                        duration: 150,
+                        ease: 'Power2'
+                    });
+                    bg.clear();
+                    bg.fillStyle(config.hoverColor, 0.9);
+                    bg.fillRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                });
+                
+                button.on('pointerout', () => {
+                    this.scene.tweens.add({
+                        targets: button,
+                        scaleX: 1,
+                        scaleY: 1,
+                        duration: 150,
+                        ease: 'Power2'
+                    });
+                    bg.clear();
+                    bg.fillStyle(config.color, 0.9);
+                    bg.fillRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                });
+                
+                button.on('pointerdown', () => {
+                    this.scene.tweens.add({
+                        targets: button,
+                        scaleX: 0.95,
+                        scaleY: 0.95,
+                        duration: 100,
+                        ease: 'Power2',
+                        yoyo: true
+                    });
+                });
+                
+                return button;
+            }
+            
+            // 创建信息面板
+            createPanel(x, y, width, height, style = {}) {
+                const config = {
+                    color: UI_THEME.colors.dark,
+                    alpha: 0.85,
+                    borderColor: UI_THEME.colors.light,
+                    borderWidth: 2,
+                    borderRadius: UI_THEME.borderRadius.lg,
+                    ...style
+                };
+                
+                const panel = this.scene.add.container(x, y);
+                
+                // 背景
+                const bg = this.scene.add.graphics();
+                bg.fillStyle(config.color, config.alpha);
+                bg.fillRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                
+                // 边框
+                if (config.borderWidth > 0) {
+                    bg.lineStyle(config.borderWidth, config.borderColor, 0.5);
+                    bg.strokeRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                }
+                
+                panel.add(bg);
+                return panel;
+            }
+            
+            // 创建进度条
+            createProgressBar(x, y, width, height, progress = 0, style = {}) {
+                const config = {
+                    bgColor: UI_THEME.colors.dark,
+                    fillColor: UI_THEME.colors.success,
+                    borderRadius: height / 2,
+                    ...style
+                };
+                
+                const container = this.scene.add.container(x, y);
+                
+                // 背景
+                const bg = this.scene.add.graphics();
+                bg.fillStyle(config.bgColor, 0.3);
+                bg.fillRoundedRect(-width/2, -height/2, width, height, config.borderRadius);
+                
+                // 进度条
+                const fill = this.scene.add.graphics();
+                const fillWidth = width * Math.max(0, Math.min(1, progress));
+                fill.fillStyle(config.fillColor);
+                fill.fillRoundedRect(-width/2, -height/2, fillWidth, height, config.borderRadius);
+                
+                container.add([bg, fill]);
+                
+                // 更新进度的方法
+                container.updateProgress = (newProgress) => {
+                    const newFillWidth = width * Math.max(0, Math.min(1, newProgress));
+                    fill.clear();
+                    fill.fillStyle(config.fillColor);
+                    fill.fillRoundedRect(-width/2, -height/2, newFillWidth, height, config.borderRadius);
+                };
+                
+                return container;
+            }
+            
+            // 创建通知消息
+            createNotification(text, type = 'info', duration = 3000) {
+                const colors = {
+                    info: UI_THEME.colors.info,
+                    success: UI_THEME.colors.success,
+                    warning: UI_THEME.colors.warning,
+                    error: UI_THEME.colors.danger
+                };
+                
+                const notification = this.scene.add.container(400, -50);
+                notification.setDepth(2000);
+                
+                // 背景
+                const bg = this.scene.add.graphics();
+                bg.fillStyle(colors[type], 0.9);
+                bg.fillRoundedRect(-150, -20, 300, 40, 20);
+                
+                // 文字
+                const textObj = this.scene.add.text(0, 0, text, {
+                    fontSize: '14px',
+                    fill: '#ffffff',
+                    fontWeight: 'bold',
+                    align: 'center'
+                }).setOrigin(0.5);
+                
+                notification.add([bg, textObj]);
+                
+                // 动画进入
+                this.scene.tweens.add({
+                    targets: notification,
+                    y: 50,
+                    duration: 500,
+                    ease: 'Back.easeOut'
+                });
+                
+                // 自动消失
+                this.scene.time.delayedCall(duration, () => {
+                    if (notification && notification.active) {
+                        this.scene.tweens.add({
+                            targets: notification,
+                            y: -50,
+                            alpha: 0,
+                            duration: 300,
+                            ease: 'Power2',
+                            onComplete: () => {
+                                if (notification && notification.active) {
+                                    notification.destroy();
+                                }
+                            }
+                        });
+                    }
+                });
+                
+                return notification;
+            }
+            
+            // 创建粒子效果
+            createParticleEffect(x, y, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    const particle = this.scene.add.circle(x, y, Phaser.Math.Between(2, 6), color);
+                    particle.setAlpha(0.8);
+                    
+                    this.scene.tweens.add({
+                        targets: particle,
+                        x: x + Phaser.Math.Between(-100, 100),
+                        y: y + Phaser.Math.Between(-100, 100),
+                        alpha: 0,
+                        scale: 0,
+                        duration: Phaser.Math.Between(800, 1200),
+                        ease: 'Power2',
+                        onComplete: () => {
+                            if (particle && particle.active) {
+                                particle.destroy();
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        // 工具特效系统
+        class ToolEffectSystem {
+            constructor(scene) {
+                this.scene = scene;
+                this.currentTool = 0;
+                this.setupCursorStyles();
+            }
+            
+            setupCursorStyles() {
+                // 创建CSS样式用于鼠标指针
+                const style = document.createElement('style');
+                style.textContent = `
+                    .talisman-cursor { cursor: url('data:image/svg+xml;utf8,<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="8" y="4" width="16" height="24" fill="%23fff" stroke="%238e44ad" stroke-width="2"/><text x="16" y="20" font-family="Arial" font-size="14" fill="%238e44ad" text-anchor="middle">📜</text></svg>') 16 16, auto; }
+                    .sword-cursor { cursor: url('data:image/svg+xml;utf8,<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><line x1="4" y1="4" x2="28" y2="28" stroke="%23896533" stroke-width="3"/><rect x="10" y="10" width="12" height="4" fill="%232980b9" transform="rotate(45 16 12)"/><text x="16" y="16" font-size="10" fill="%232980b9" text-anchor="middle">⚔️</text></svg>') 16 16, auto; }
+                    .mirror-cursor { cursor: url('data:image/svg+xml;utf8,<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="16" r="12" fill="%23fff" stroke="%2327ae60" stroke-width="2"/><circle cx="16" cy="16" r="8" fill="%23ecf4ff"/><text x="16" y="20" font-size="10" fill="%2327ae60" text-anchor="middle">🪞</text></svg>') 16 16, auto; }
+                    .bottle-cursor { cursor: url('data:image/svg+xml;utf8,<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 6H20V10L22 12V26H10V12L12 10V6Z" fill="%23e74c3c" stroke="%23000" stroke-width="1"/><rect x="14" y="4" width="4" height="4" fill="%23f39c12"/><text x="16" y="20" font-size="8" fill="%23fff" text-anchor="middle">🏺</text></svg>') 16 16, auto; }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            updateCursor(toolIndex) {
+                const canvas = this.scene.sys.canvas;
+                const cursors = ['talisman-cursor', 'sword-cursor', 'mirror-cursor', 'bottle-cursor'];
+                
+                // 移除所有光标类
+                cursors.forEach(cursor => canvas.classList.remove(cursor));
+                
+                // 添加当前工具的光标类
+                if (toolIndex < cursors.length) {
+                    canvas.classList.add(cursors[toolIndex]);
+                }
+                
+                this.currentTool = toolIndex;
+            }
+            
+            // 符纸攻击特效
+            createTalismanEffect(startX, startY, targetX, targetY, onComplete) {
+                // 创建符纸弹道
+                const talisman = this.scene.add.rectangle(startX, startY, 20, 30, 0xfff2cc);
+                talisman.setStrokeStyle(2, 0x8e44ad);
+                talisman.setDepth(1000);
+                
+                // 添加符文文字
+                const symbol = this.scene.add.text(startX, startY, '符', {
+                    fontSize: '16px',
+                    fill: '#8e44ad',
+                    fontWeight: 'bold'
+                }).setOrigin(0.5).setDepth(1001);
+                
+                // 飞行轨迹
+                this.scene.tweens.add({
+                    targets: [talisman, symbol],
+                    x: targetX,
+                    y: targetY,
+                    duration: 300,
+                    ease: 'Power2',
+                    onComplete: () => {
+                        // 爆炸特效
+                        this.createExplosionEffect(targetX, targetY, 0x8e44ad);
+                        talisman.destroy();
+                        symbol.destroy();
+                        if (onComplete) onComplete();
+                    }
+                });
+                
+                // 添加飞行轨迹
+                this.createTrailEffect(startX, startY, targetX, targetY, 0x8e44ad);
+            }
+            
+            // 桃木剑攻击特效
+            createSwordEffect(targetX, targetY, onComplete) {
+                // 剑光闪烁特效
+                const slash1 = this.scene.add.rectangle(targetX - 30, targetY - 30, 60, 4, 0x2980b9);
+                const slash2 = this.scene.add.rectangle(targetX - 30, targetY + 30, 60, 4, 0x2980b9);
+                slash1.setRotation(-Math.PI / 4).setDepth(1000);
+                slash2.setRotation(Math.PI / 4).setDepth(1000);
+                
+                // 剑气效果
+                const slashEffect = this.scene.add.graphics();
+                slashEffect.setDepth(999);
+                slashEffect.lineStyle(3, 0x3498db, 0.8);
+                slashEffect.beginPath();
+                slashEffect.moveTo(targetX - 40, targetY - 40);
+                slashEffect.lineTo(targetX + 40, targetY + 40);
+                slashEffect.strokePath();
+                
+                // 闪光动画
+                this.scene.tweens.add({
+                    targets: [slash1, slash2],
+                    alpha: 0,
+                    scaleX: 1.5,
+                    scaleY: 1.5,
+                    duration: 200,
+                    onComplete: () => {
+                        slash1.destroy();
+                        slash2.destroy();
+                        slashEffect.destroy();
+                        if (onComplete) onComplete();
+                    }
+                });
+                
+                // 分离特效
+                this.createSlashParticles(targetX, targetY);
+            }
+            
+            // 八卦镜攻击特效
+            createMirrorEffect(startX, startY, targetX, targetY, onComplete) {
+                // 光束效果
+                const beam = this.scene.add.graphics();
+                beam.setDepth(999);
+                
+                beam.lineStyle(8, 0xf1c40f, 0.8);
+                beam.beginPath();
+                beam.moveTo(startX, startY);
+                beam.lineTo(targetX, targetY);
+                beam.strokePath();
+                
+                // 光环特效
+                const halo = this.scene.add.circle(targetX, targetY, 30, 0xf1c40f, 0.3);
+                halo.setDepth(998);
+                
+                // 闪光动画
+                this.scene.tweens.add({
+                    targets: beam,
+                    alpha: 0,
+                    duration: 400,
+                    onComplete: () => {
+                        beam.destroy();
+                        if (onComplete) onComplete();
+                    }
+                });
+                
+                this.scene.tweens.add({
+                    targets: halo,
+                    scaleX: 2,
+                    scaleY: 2,
+                    alpha: 0,
+                    duration: 500,
+                    onComplete: () => halo.destroy()
+                });
+                
+                // 光点特效
+                this.createLightParticles(targetX, targetY);
+            }
+            
+            // 封魂瓶攻击特效
+            createBottleEffect(targetX, targetY, onComplete) {
+                // 漩涡特效
+                const vortex = this.scene.add.graphics();
+                vortex.setDepth(999);
+                
+                let angle = 0;
+                const vortexAnimation = this.scene.time.addEvent({
+                    delay: 50,
+                    repeat: 15,
+                    callback: () => {
+                        vortex.clear();
+                        vortex.lineStyle(3, 0xe74c3c, 0.7);
+                        
+                        for (let i = 0; i < 5; i++) {
+                            const radius = 20 + i * 10;
+                            const spiralAngle = angle + i * 0.5;
+                            
+                            vortex.beginPath();
+                            vortex.arc(targetX, targetY, radius, spiralAngle, spiralAngle + Math.PI / 3);
+                            vortex.strokePath();
+                        }
+                        
+                        angle += 0.3;
+                    }
+                });
+                
+                // 收魂动画
+                setTimeout(() => {
+                    vortexAnimation.destroy();
+                    vortex.destroy();
+                    
+                    // 收魂粒子效果
+                    this.createSoulAbsorptionEffect(targetX, targetY);
+                    
+                    if (onComplete) onComplete();
+                }, 800);
+            }
+            
+            // 辅助特效函数
+            createExplosionEffect(x, y, color) {
+                for (let i = 0; i < 8; i++) {
+                    const particle = this.scene.add.circle(x, y, 3, color);
+                    particle.setDepth(1002);
+                    
+                    const angle = (i / 8) * Math.PI * 2;
+                    const distance = Phaser.Math.Between(20, 40);
+                    
+                    this.scene.tweens.add({
+                        targets: particle,
+                        x: x + Math.cos(angle) * distance,
+                        y: y + Math.sin(angle) * distance,
+                        alpha: 0,
+                        scaleX: 0,
+                        scaleY: 0,
+                        duration: 400,
+                        onComplete: () => particle.destroy()
+                    });
+                }
+            }
+            
+            createTrailEffect(startX, startY, endX, endY, color) {
+                const steps = 10;
+                for (let i = 0; i < steps; i++) {
+                    const progress = i / steps;
+                    const x = startX + (endX - startX) * progress;
+                    const y = startY + (endY - startY) * progress;
+                    
+                    const trail = this.scene.add.circle(x, y, 2, color, 0.5);
+                    trail.setDepth(998);
+                    
+                    this.scene.tweens.add({
+                        targets: trail,
+                        alpha: 0,
+                        scaleX: 0,
+                        scaleY: 0,
+                        duration: 200 + i * 20,
+                        onComplete: () => trail.destroy()
+                    });
+                }
+            }
+            
+            createSlashParticles(x, y) {
+                for (let i = 0; i < 6; i++) {
+                    const particle = this.scene.add.rectangle(x, y, 8, 2, 0x3498db);
+                    particle.setDepth(1001);
+                    
+                    const angle = Phaser.Math.Between(0, 360) * Math.PI / 180;
+                    const distance = Phaser.Math.Between(15, 30);
+                    
+                    this.scene.tweens.add({
+                        targets: particle,
+                        x: x + Math.cos(angle) * distance,
+                        y: y + Math.sin(angle) * distance,
+                        rotation: angle,
+                        alpha: 0,
+                        duration: 300,
+                        onComplete: () => particle.destroy()
+                    });
+                }
+            }
+            
+            createLightParticles(x, y) {
+                for (let i = 0; i < 12; i++) {
+                    const particle = this.scene.add.circle(x, y, 2, 0xffffff);
+                    particle.setDepth(1001);
+                    
+                    const angle = (i / 12) * Math.PI * 2;
+                    const distance = Phaser.Math.Between(20, 50);
+                    
+                    this.scene.tweens.add({
+                        targets: particle,
+                        x: x + Math.cos(angle) * distance,
+                        y: y + Math.sin(angle) * distance,
+                        alpha: 0,
+                        scaleX: 2,
+                        scaleY: 2,
+                        duration: 600,
+                        onComplete: () => particle.destroy()
+                    });
+                }
+            }
+            
+            createSoulAbsorptionEffect(x, y) {
+                // 创建魂魄粒子
+                for (let i = 0; i < 10; i++) {
+                    const soul = this.scene.add.circle(
+                        x + Phaser.Math.Between(-30, 30),
+                        y + Phaser.Math.Between(-30, 30),
+                        3, 0x9b59b6, 0.7
+                    );
+                    soul.setDepth(1001);
+                    
+                    // 向中心收拢
+                    this.scene.tweens.add({
+                        targets: soul,
+                        x: x,
+                        y: y - 20, // 向上收拢到瓶子位置
+                        scaleX: 0.1,
+                        scaleY: 0.1,
+                        alpha: 0,
+                        duration: 600 + i * 50,
+                        ease: 'Power2',
+                        onComplete: () => soul.destroy()
+                    });
+                }
+            }
+        }
+
+        // 增强的游戏状态类
+        class GameState {
+            constructor() {
+                this.score = 0;
+                this.level = 1;
+                this.coins = 0;
+                this.experience = 0;
+                this.experienceToNext = 100;
+                this.currentTool = 0;
+                this.currentScene = 0;
+                this.unlockedScenes = [true, false, false, false];
+                
+                // 连击系统
+                this.combo = 0;
+                this.maxCombo = 0;
+                this.comboMultiplier = 1;
+                
+                this.tools = [
+                    { name: '符纸', rate: 30, icon: '📜', color: 0x8e44ad, cost: 0, unlocked: true, description: '基础捕鬼工具' },
+                    { name: '桃木剑', rate: 50, icon: '⚔️', color: 0x2980b9, cost: 50, unlocked: false, description: '中级法器，威力增强' },
+                    { name: '八卦镜', rate: 70, icon: '🪞', color: 0x27ae60, cost: 100, unlocked: false, description: '高级法器，成功率高' },
+                    { name: '封魂瓶', rate: 90, icon: '🏺', color: 0xe74c3c, cost: 200, unlocked: false, description: '传说法器，几乎必中' }
+                ];
+                
+                this.baseGhostTypes = [
+                    { name: '小鬼', rarity: 'normal', points: 10, coins: 5, exp: 15, color: 0xff6b6b },
+                    { name: '怨灵', rarity: 'rare', points: 25, coins: 15, exp: 35, color: 0x4ecdc4 },
+                    { name: '恶鬼', rarity: 'epic', points: 50, coins: 30, exp: 60, color: 0x45b7d1 },
+                    { name: '鬼王', rarity: 'legendary', points: 100, coins: 60, exp: 120, color: 0xf39c12 }
+                ];
+                
+                this.achievements = [
+                    { id: 'first_catch', name: '初出茅庐', description: '捕获第一只鬼宠', unlocked: false },
+                    { id: 'level_5', name: '小有成就', description: '达到5级', unlocked: false },
+                    { id: 'rich_man', name: '财源广进', description: '拥有500金币', unlocked: false },
+                    { id: 'ghost_hunter', name: '鬼宠猎人', description: '捕获100只鬼宠', unlocked: false }
+                ];
+                
+                this.statistics = {
+                    totalCaught: 0,
+                    totalEarned: 0,
+                    playTime: 0,
+                    sceneClears: [0, 0, 0, 0]
+                };
+            }
+            
+            addExperience(amount) {
+                this.experience += amount;
+                let leveledUp = false;
+                
+                while (this.experience >= this.experienceToNext) {
+                    this.experience -= this.experienceToNext;
+                    this.level++;
+                    this.experienceToNext = Math.floor(this.experienceToNext * 1.2);
+                    leveledUp = true;
+                }
+                
+                // 检查场景解锁
+                if (leveledUp) {
+                    this.checkSceneUnlocks();
+                }
+                
+                return leveledUp;
+            }
+            
+            // 检查场景解锁
+            checkSceneUnlocks() {
+                let newUnlocks = [];
+                SCENES.forEach((scene, index) => {
+                    if (this.level >= scene.unlockLevel && !this.unlockedScenes[index]) {
+                        this.unlockedScenes[index] = true;
+                        newUnlocks.push(scene);
+
+                    }
+                });
+                return newUnlocks.length > 0 ? { unlocked: true, scenes: newUnlocks } : { unlocked: false };
+            }
+            
+            // 切换场景
+            switchScene(sceneIndex) {
+                
+                if (this.unlockedScenes[sceneIndex]) {
+                    this.currentScene = sceneIndex;
+                    return true;
+                } else {
+                    return false;
+                }
+            }
+            
+            // 连击系统方法
+            addCombo() {
+                this.combo++;
+                this.maxCombo = Math.max(this.maxCombo, this.combo);
+                
+                // 连击倍数计算
+                if (this.combo >= 10) this.comboMultiplier = 3;
+                else if (this.combo >= 5) this.comboMultiplier = 2;
+                else this.comboMultiplier = 1;
+                
+                return this.comboMultiplier;
+            }
+            
+            resetCombo() {
+                this.combo = 0;
+                this.comboMultiplier = 1;
+            }
+            
+            checkAchievements() {
+                const unlockedAchievements = [];
+                
+                // 检查成就
+                if (!this.achievements[0].unlocked && this.statistics.totalCaught >= 1) {
+                    this.achievements[0].unlocked = true;
+                    unlockedAchievements.push(this.achievements[0]);
+                }
+                
+                if (!this.achievements[1].unlocked && this.level >= 5) {
+                    this.achievements[1].unlocked = true;
+                    unlockedAchievements.push(this.achievements[1]);
+                }
+                
+                if (!this.achievements[2].unlocked && this.coins >= 500) {
+                    this.achievements[2].unlocked = true;
+                    unlockedAchievements.push(this.achievements[2]);
+                }
+                
+                if (!this.achievements[3].unlocked && this.statistics.totalCaught >= 100) {
+                    this.achievements[3].unlocked = true;
+                    unlockedAchievements.push(this.achievements[3]);
+                }
+                
+                return unlockedAchievements;
+            }
+        }
+
+        // 场景配置
+        const SCENES = [
+            {
+                id: 0,
+                name: '新手村',
+                emoji: '🏚️',
+                unlockLevel: 1,
+                background: { from: 0x87CEEB, to: 0xE0F6FF },
+                description: '安静的村庄，小鬼们在此游荡...',
+                ghostBonus: 1.0,
+                spawnRate: 2000,
+                rareChance: { normal: 0.65, rare: 0.20, epic: 0.10, legendary: 0.05 },
+                specialGhosts: ['村民鬼', '稻草人', '井底怨灵', '村长鬼']
+            },
+            {
+                id: 1,
+                name: '废弃学校',
+                emoji: '🏫',
+                unlockLevel: 5,
+                background: { from: 0x34495e, to: 0x2c3e50 },
+                description: '破败的教学楼，学生鬼魂仍在上课...',
+                ghostBonus: 1.5,
+                spawnRate: 1800,
+                rareChance: { normal: 0.50, rare: 0.30, epic: 0.15, legendary: 0.05 },
+                specialGhosts: ['学生鬼', '老师亡魂', '校长幽灵', '图书管理员']
+            },
+            {
+                id: 2,
+                name: '古老墓地',
+                emoji: '⚰️',
+                unlockLevel: 10,
+                background: { from: 0x8e44ad, to: 0x2c3e50 },
+                description: '古老的坟墓，强大的亡灵在此沉睡...',
+                ghostBonus: 2.0,
+                spawnRate: 1500,
+                rareChance: { normal: 0.40, rare: 0.30, epic: 0.20, legendary: 0.10 },
+                specialGhosts: ['骷髅战士', '墓地守护者', '古代法师', '亡灵王']
+            },
+            {
+                id: 3,
+                name: '神秘森林',
+                emoji: '🌲',
+                unlockLevel: 15,
+                background: { from: 0x27ae60, to: 0x1e8449 },
+                description: '深邃的森林，传说中的鬼王在此栖息...',
+                ghostBonus: 3.0,
+                spawnRate: 1200,
+                rareChance: { normal: 0.30, rare: 0.30, epic: 0.25, legendary: 0.15 },
+                specialGhosts: ['森林精灵', '树妖', '森林鬼王', '自然守护者']
+            }
+        ];
+
+        // 增强的鬼宠类
+        class Ghost {
+            constructor(scene, x, y, typeIndex = 0) {
+                this.scene = scene;
+                this.typeIndex = typeIndex;
+                this.baseType = scene.gameState.baseGhostTypes[typeIndex];
+                this.currentScene = SCENES[scene.gameState.currentScene];
+                
+                // 计算场景修正后的属性
+                this.type = {
+                    ...this.baseType,
+                    points: Math.floor(this.baseType.points * this.currentScene.ghostBonus),
+                    coins: Math.floor(this.baseType.coins * this.currentScene.ghostBonus),
+                    exp: Math.floor(this.baseType.exp * this.currentScene.ghostBonus),
+                    sceneName: this.currentScene.specialGhosts[typeIndex] || this.baseType.name
+                };
+                
+                this.createSprite(x, y);
+                this.setupMovement();
+                this.setupLifetime();
+            }
+            
+            createSprite(x, y) {
+                // 创建容器
+                this.container = this.scene.add.container(x, y);
+                
+                // 主体精灵
+                this.sprite = this.scene.add.circle(0, 0, 24, this.getSceneColor());
+                this.sprite.setAlpha(0.9);
+                
+                // 鬼宠表情
+                this.emoji = this.scene.add.text(0, 0, this.getSceneEmoji(), {
+                    fontSize: '28px'
+                }).setOrigin(0.5);
+                
+                // 稀有度标签
+                this.rarityBadge = this.createRarityBadge();
+                
+                // 名称标签
+                this.nameText = this.scene.add.text(0, -45, this.type.sceneName, {
+                    fontSize: '10px',
+                    fill: '#ffffff',
+                    backgroundColor: 'rgba(0,0,0,0.7)',
+                    padding: { x: 6, y: 3 }
+                }).setOrigin(0.5);
+                
+                // 血条（生命值显示）
+                this.healthBar = this.createHealthBar();
+                
+                // 添加到容器
+                this.container.add([this.sprite, this.emoji, this.rarityBadge, this.nameText, this.healthBar]);
+                
+                // 设置交互
+                this.container.setSize(48, 48);
+                this.container.setInteractive();
+                this.container.on('pointerdown', () => this.onCatch());
+                this.container.on('pointerover', () => this.onHover());
+                this.container.on('pointerout', () => this.onHoverOut());
+                
+                // 出现动画
+                this.container.setScale(0);
+                this.scene.tweens.add({
+                    targets: this.container,
+                    scaleX: 1,
+                    scaleY: 1,
+                    duration: 500,
+                    ease: 'Back.easeOut'
+                });
+            }
+            
+            createRarityBadge() {
+                const colors = {
+                    normal: 0x95a5a6,
+                    rare: 0x3498db,
+                    epic: 0x9b59b6,
+                    legendary: 0xf39c12
+                };
+                
+                const badge = this.scene.add.circle(15, -15, 6, colors[this.baseType.rarity]);
+                badge.setAlpha(0.8);
+                return badge;
+            }
+            
+            createHealthBar() {
+                const bg = this.scene.add.rectangle(0, 35, 40, 4, 0x000000, 0.5);
+                const fill = this.scene.add.rectangle(-18, 35, 36, 2, 0x27ae60);
+                
+                const container = this.scene.add.container(0, 0);
+                container.add([bg, fill]);
+                
+                this.healthFill = fill;
+                this.maxHealth = 100;
+                this.currentHealth = 100;
+                
+                return container;
+            }
+            
+            updateHealth(damage) {
+                this.currentHealth = Math.max(0, this.currentHealth - damage);
+                const healthPercent = this.currentHealth / this.maxHealth;
+                
+                // 更新血条颜色
+                if (healthPercent > 0.6) {
+                    this.healthFill.setFillStyle(0x27ae60); // 绿色
+                } else if (healthPercent > 0.3) {
+                    this.healthFill.setFillStyle(0xf39c12); // 黄色
+                } else {
+                    this.healthFill.setFillStyle(0xe74c3c); // 红色
+                }
+                
+                // 更新血条长度
+                this.scene.tweens.add({
+                    targets: this.healthFill,
+                    scaleX: healthPercent,
+                    duration: 200,
+                    ease: 'Power2'
+                });
+                
+                return this.currentHealth <= 0;
+            }
+            
+            getSceneColor() {
+                const sceneId = this.currentScene.id;
+                const baseColor = this.type.color;
+                
+                switch(sceneId) {
+                    case 0: return baseColor;
+                    case 1: return this.adjustColor(baseColor, -50, -50, -50);
+                    case 2: return this.adjustColor(baseColor, 50, -30, 50);
+                    case 3: return this.adjustColor(baseColor, -30, 40, -30);
+                    default: return baseColor;
+                }
+            }
+            
+            adjustColor(color, rDelta, gDelta, bDelta) {
+                const r = Math.max(0, Math.min(255, ((color >> 16) & 0xFF) + rDelta));
+                const g = Math.max(0, Math.min(255, ((color >> 8) & 0xFF) + gDelta));
+                const b = Math.max(0, Math.min(255, (color & 0xFF) + bDelta));
+                return (r << 16) | (g << 8) | b;
+            }
+            
+            getSceneEmoji() {
+                const sceneId = this.currentScene.id;
+                const rarity = this.baseType.rarity;
+                
+                const sceneEmojis = {
+                    0: ['👻', '😈', '💀', '👑'],
+                    1: ['📚', '🎓', '📝', '🔔'],
+                    2: ['💀', '⚱️', '🏺', '👑'],
+                    3: ['🍃', '🌿', '🌲', '👑']
+                };
+                
+                const rarityIndex = ['normal', 'rare', 'epic', 'legendary'].indexOf(rarity);
+                return sceneEmojis[sceneId][rarityIndex] || '👻';
+            }
+            
+            setupMovement() {
+                const patterns = [
+                    () => this.slowFloat(),
+                    () => this.patrol(),
+                    () => this.phaseMove(),
+                    () => this.rapidFlash()
+                ];
+                
+                patterns[this.currentScene.id]();
+            }
+            
+            slowFloat() {
+                this.scene.tweens.add({
+                    targets: this.container,
+                    x: Phaser.Math.Between(100, 700),
+                    y: Phaser.Math.Between(150, 450),
+                    duration: 4000,
+                    ease: 'Sine.easeInOut',
+                    yoyo: true,
+                    repeat: -1
+                });
+            }
+            
+            patrol() {
+                this.scene.tweens.add({
+                    targets: this.container,
+                    x: this.container.x + (Math.random() > 0.5 ? 200 : -200),
+                    duration: 2500,
+                    ease: 'Power1',
+                    yoyo: true,
+                    repeat: -1
+                });
+            }
+            
+            phaseMove() {
+                const phaseOut = () => {
+                    this.scene.tweens.add({
+                        targets: this.container,
+                        alpha: 0.3,
+                        duration: 800,
+                        onComplete: () => {
+                            this.container.x = Phaser.Math.Between(100, 700);
+                            this.container.y = Phaser.Math.Between(150, 450);
+                            this.scene.tweens.add({
+                                targets: this.container,
+                                alpha: 1,
+                                duration: 800,
+                                onComplete: () => {
+                                    this.scene.time.delayedCall(1500, phaseOut);
+                                }
+                            });
+                        }
+                    });
+                };
+                phaseOut();
+            }
+            
+            rapidFlash() {
+                const positions = [
+                    {x: Phaser.Math.Between(100, 300), y: Phaser.Math.Between(150, 300)},
+                    {x: Phaser.Math.Between(500, 700), y: Phaser.Math.Between(300, 450)},
+                    {x: Phaser.Math.Between(200, 600), y: Phaser.Math.Between(200, 350)}
+                ];
+                
+                let posIndex = 0;
+                const flashMove = () => {
+                    if (posIndex < positions.length) {
+                        this.scene.tweens.add({
+                            targets: this.container,
+                            x: positions[posIndex].x,
+                            y: positions[posIndex].y,
+                            duration: 600,
+                            ease: 'Power3',
+                            onComplete: () => {
+                                posIndex++;
+                                this.scene.time.delayedCall(400, flashMove);
+                            }
+                        });
+                    } else {
+                        posIndex = 0;
+                        this.scene.time.delayedCall(1000, flashMove);
+                    }
+                };
+                flashMove();
+            }
+            
+            setupLifetime() {
+                const baseTime = [5000, 4500, 4000, 3500][this.currentScene.id];
+                const rarityTime = {
+                    normal: 1.0,
+                    rare: 0.8,
+                    epic: 0.6,
+                    legendary: 0.4
+                };
+                
+                const lifetime = baseTime * rarityTime[this.baseType.rarity];
+                
+                this.lifetimeTimer = this.scene.time.delayedCall(lifetime, () => {
+                    // 检查鬼宠是否仍然存在
+                    if (this.container && this.container.active) {
+                        this.escapeAnimation();
+                    }
+                });
+            }
+            
+            onHover() {
+                if (!this.container || !this.container.active) return;
+                
+                this.scene.tweens.add({
+                    targets: this.container,
+                    scaleX: 1.1,
+                    scaleY: 1.1,
+                    duration: 150,
+                    ease: 'Power2'
+                });
+                
+                // 显示详细信息
+                this.showTooltip();
+            }
+            
+            onHoverOut() {
+                if (!this.container || !this.container.active) return;
+                
+                this.scene.tweens.add({
+                    targets: this.container,
+                    scaleX: 1,
+                    scaleY: 1,
+                    duration: 150,
+                    ease: 'Power2'
+                });
+                
+                this.hideTooltip();
+            }
+            
+            showTooltip() {
+                if (this.tooltip || !this.container || !this.container.active) return;
+                
+                const tool = this.scene.gameState.tools[this.scene.gameState.currentTool];
+                const successRate = this.calculateSuccessRate(tool);
+                
+                this.tooltip = this.scene.add.container(this.container.x, this.container.y - 80);
+                this.tooltip.setDepth(1500);
+                
+                const bg = this.scene.add.graphics();
+                bg.fillStyle(0x000000, 0.8);
+                bg.fillRoundedRect(-60, -25, 120, 50, 8);
+                
+                const text = this.scene.add.text(0, 0, 
+                    `${this.type.sceneName}\n成功率: ${successRate.toFixed(1)}%\n奖励: ${this.type.points}分 ${this.type.coins}💰`, {
+                    fontSize: '10px',
+                    fill: '#ffffff',
+                    align: 'center'
+                }).setOrigin(0.5);
+                
+                this.tooltip.add([bg, text]);
+                
+                this.tooltip.setAlpha(0);
+                this.scene.tweens.add({
+                    targets: this.tooltip,
+                    alpha: 1,
+                    duration: 200
+                });
+            }
+            
+            hideTooltip() {
+                if (this.tooltip && this.tooltip.active) {
+                    this.scene.tweens.add({
+                        targets: this.tooltip,
+                        alpha: 0,
+                        duration: 200,
+                        onComplete: () => {
+                            if (this.tooltip && this.tooltip.active) {
+                                this.tooltip.destroy();
+                            }
+                            this.tooltip = null;
+                        }
+                    });
+                }
+            }
+            
+            onCatch() {
+                // 简化玩法：自动选择最佳可用工具
+                const availableTools = this.scene.gameState.tools.filter(tool => tool.unlocked);
+                const bestTool = availableTools.reduce((best, current) => 
+                    current.rate > best.rate ? current : best
+                );
+                
+                // 自动使用最佳工具
+                this.scene.gameState.currentTool = this.scene.gameState.tools.indexOf(bestTool);
+                
+                const successRate = this.calculateSuccessRate(bestTool);
+                const isSuccess = Math.random() * 100 < successRate;
+                
+                // 播放工具特效
+                this.playToolEffect(bestTool, isSuccess);
+            }
+            
+            playToolEffect(tool, isSuccess) {
+                const toolIndex = this.scene.gameState.tools.indexOf(tool);
+                const targetX = this.container.x;
+                const targetY = this.container.y;
+                
+                // 保存位置信息，防止容器被销毁
+                this.savedX = targetX;
+                this.savedY = targetY;
+                
+
+                
+                if (isSuccess) {
+                    // 根据工具类型播放不同特效
+                    switch(toolIndex) {
+                        case 0: // 符纸
+                            if (toolEffects) {
+                                toolEffects.createTalismanEffect(
+                                    Phaser.Math.Between(50, 100), 
+                                    Phaser.Math.Between(100, 150), 
+                                    targetX, targetY, 
+                                    () => this.handleSuccess()
+                                );
+                            } else {
+                                this.handleSuccess();
+                            }
+                            break;
+                        case 1: // 桃木剑
+                            if (toolEffects) {
+                                toolEffects.createSwordEffect(targetX, targetY, () => this.handleSuccess());
+                            } else {
+                                this.handleSuccess();
+                            }
+                            break;
+                        case 2: // 八卦镜
+                            if (toolEffects) {
+                                toolEffects.createMirrorEffect(
+                                    Phaser.Math.Between(700, 750), 
+                                    Phaser.Math.Between(100, 150), 
+                                    targetX, targetY, 
+                                    () => this.handleSuccess()
+                                );
+                            } else {
+                                this.handleSuccess();
+                            }
+                            break;
+                        case 3: // 封魂瓶
+                            if (toolEffects) {
+                                toolEffects.createBottleEffect(targetX, targetY, () => this.handleSuccess());
+                            } else {
+                                this.handleSuccess();
+                            }
+                            break;
+                        default:
+                            this.handleSuccess();
+                    }
+                } else {
+                    this.handleFailure();
+                }
+            }
+            
+            calculateSuccessRate(tool) {
+                const baseRate = tool.rate;
+                const rarityModifier = {
+                    normal: 1.0,
+                    rare: 0.8,
+                    epic: 0.6,
+                    legendary: 0.4
+                };
+                const sceneDifficulty = [1.0, 0.9, 0.8, 0.7][this.currentScene.id];
+                
+                return baseRate * rarityModifier[this.baseType.rarity] * sceneDifficulty;
+            }
+            
+            handleSuccess() {
+                // 连击系统
+                const comboMultiplier = this.scene.gameState.addCombo();
+                
+                // 计算奖励（包含连击加成）
+                const bonusPoints = Math.floor(this.type.points * comboMultiplier);
+                const bonusCoins = Math.floor(this.type.coins * comboMultiplier);
+                const bonusExp = Math.floor(this.type.exp * comboMultiplier);
+                
+                // 更新游戏状态
+                this.scene.gameState.score += bonusPoints;
+                this.scene.gameState.coins += bonusCoins;
+                this.scene.gameState.statistics.totalCaught++;
+                this.scene.gameState.statistics.totalEarned += bonusCoins;
+                
+                const leveledUp = this.scene.gameState.addExperience(bonusExp);
+                
+                // 检查成就
+                const newAchievements = this.scene.gameState.checkAchievements();
+                
+                // 更新UI
+                updateUI.call(this.scene);
+                
+                // 如果升级了，检查场景解锁并显示通知
+                if (leveledUp) {
+                    const unlockResult = this.scene.gameState.checkSceneUnlocks();
+                    if (unlockResult.unlocked) {
+                        const unlockedNames = unlockResult.scenes.map(scene => scene.name).join('、');
+                        this.scene.time.delayedCall(1000, () => {
+                            uiComponents.createNotification(`🎉 升级到 ${this.scene.gameState.level} 级！🗺️ 解锁新场景：${unlockedNames}`, 'success', 3000);
+                        });
+                        
+                        // 重新创建场景选择器UI
+                        this.scene.time.delayedCall(1500, () => {
+                            createSceneSelector.call(this.scene);
+                            updateUI.call(this.scene);
+                        });
+                    } else {
+                        this.scene.time.delayedCall(1000, () => {
+                            uiComponents.createNotification(`🎉 升级到 ${this.scene.gameState.level} 级！`, 'success', 2000);
+                        });
+                    }
+                }
+                
+                // 显示奖励文字（包含连击信息）
+                const comboText = comboMultiplier > 1 ? ` x${comboMultiplier}` : '';
+                // 使用保存的位置或容器位置
+                const posX = this.savedX || (this.container ? this.container.x : 400);
+                const posY = this.savedY || (this.container ? this.container.y : 300);
+                
+                const rewardText = this.scene.add.text(posX, posY - 30,
+                    `+${bonusPoints} +${bonusCoins}💰 +${bonusExp}EXP${comboText}`, {
+                    fontSize: '12px',
+                    fill: comboMultiplier > 1 ? '#f39c12' : '#27ae60',
+                    fontWeight: 'bold',
+                    stroke: '#000000',
+                    strokeThickness: 2
+                }).setOrigin(0.5);
+                
+                // 连击特效
+                if (comboMultiplier > 1) {
+                    const comboEffect = this.scene.add.text(posX, posY - 50,
+                        `${this.scene.gameState.combo} COMBO!`, {
+                        fontSize: '16px',
+                        fill: '#e74c3c',
+                        fontWeight: 'bold',
+                        stroke: '#ffffff',
+                        strokeThickness: 2
+                    }).setOrigin(0.5);
+                    
+                    this.scene.tweens.add({
+                        targets: comboEffect,
+                        y: comboEffect.y - 30,
+                        scaleX: 1.5,
+                        scaleY: 1.5,
+                        alpha: 0,
+                        duration: 800,
+                        ease: 'Power2',
+                        onComplete: () => {
+                            if (comboEffect && comboEffect.active) {
+                                comboEffect.destroy();
+                            }
+                        }
+                    });
+                }
+                
+                this.scene.tweens.add({
+                    targets: rewardText,
+                    y: rewardText.y - 50,
+                    alpha: 0,
+                    duration: 1000,
+                    ease: 'Power2',
+                    onComplete: () => {
+                        if (rewardText && rewardText.active) {
+                            rewardText.destroy();
+                        }
+                    }
+                });
+                
+                // 粒子效果
+                this.scene.uiComponents.createParticleEffect(
+                    posX, posY, 
+                    UI_THEME.colors.gold, 15
+                );
+                
+                // 成功动画
+                if (this.container && this.container.active) {
+                    this.scene.tweens.add({
+                        targets: this.container,
+                        scaleX: 0,
+                        scaleY: 0,
+                        rotation: Math.PI * 2,
+                        duration: 800,
+                        ease: 'Back.easeIn',
+                        onComplete: () => this.destroy()
+                    });
+                } else {
+                    // 容器已被销毁，直接清理
+                    this.destroy();
+                }
+                
+                // 升级提示
+                if (leveledUp) {
+                    this.scene.uiComponents.createNotification(`🎉 升级到 ${this.scene.gameState.level} 级!`, 'success');
+                }
+                
+                // 成就提示
+                newAchievements.forEach(achievement => {
+                    this.scene.uiComponents.createNotification(`🏆 获得成就: ${achievement.name}`, 'warning');
+                });
+            }
+            
+            handleFailure() {
+                // 重置连击
+                this.scene.gameState.resetCombo();
+                
+                this.scene.uiComponents.createNotification('鬼宠逃跑了! 连击中断!', 'error', 1500);
+                
+                // 减少血量
+                const isDead = this.updateHealth(50);
+                
+                if (isDead) {
+                    this.escapeAnimation();
+                } else {
+                    // 闪烁效果表示受伤
+                    this.scene.tweens.add({
+                        targets: this.container,
+                        alpha: 0.5,
+                        duration: 100,
+                        yoyo: true,
+                        repeat: 3
+                    });
+                }
+            }
+            
+            escapeAnimation() {
+                const escapeAnimations = [
+                    () => this.floatAway(),
+                    () => this.runAway(),
+                    () => this.sinkDown(),
+                    () => this.flashAway()
+                ];
+                
+                escapeAnimations[this.currentScene.id]();
+            }
+            
+            floatAway() {
+                if (!this.container || !this.container.active) {
+                    this.destroy();
+                    return;
+                }
+                
+                this.scene.tweens.add({
+                    targets: this.container,
+                    y: this.container.y - 150,
+                    alpha: 0,
+                    duration: 1500,
+                    ease: 'Power2',
+                    onComplete: () => this.destroy()
+                });
+            }
+            
+            runAway() {
+                if (!this.container || !this.container.active) {
+                    this.destroy();
+                    return;
+                }
+                
+                const direction = this.container.x > 400 ? 1 : -1;
+                this.scene.tweens.add({
+                    targets: this.container,
+                    x: this.container.x + (direction * 200),
+                    alpha: 0,
+                    duration: 1000,
+                    ease: 'Power2',
+                    onComplete: () => this.destroy()
+                });
+            }
+            
+            sinkDown() {
+                if (!this.container || !this.container.active) {
+                    this.destroy();
+                    return;
+                }
+                
+                this.scene.tweens.add({
+                    targets: this.container,
+                    y: this.container.y + 100,
+                    scaleY: 0.1,
+                    alpha: 0,
+                    duration: 1000,
+                    ease: 'Power2',
+                    onComplete: () => this.destroy()
+                });
+            }
+            
+            flashAway() {
+                if (!this.container || !this.container.active) {
+                    this.destroy();
+                    return;
+                }
+                
+                this.scene.tweens.add({
+                    targets: this.container,
+                    alpha: 0,
+                    duration: 100,
+                    yoyo: true,
+                    repeat: 5,
+                    onComplete: () => this.destroy()
+                });
+            }
+            
+            destroy() {
+                // 清理定时器
+                if (this.lifetimeTimer) {
+                    this.lifetimeTimer.remove();
+                    this.lifetimeTimer = null;
+                }
+                
+                // 清理tooltip
+                if (this.tooltip && this.tooltip.active) {
+                    this.tooltip.destroy();
+                    this.tooltip = null;
+                }
+                
+                // 清理容器
+                if (this.container && this.container.active) {
+                    this.container.destroy();
+                    this.container = null;
+                }
+            }
+        }
+
+        // 游戏配置
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'game-container',
+            backgroundColor: '#87CEEB',
+            scene: {
+                preload: preload,
+                create: create,
+                update: update
+            }
+        };
+
+        // 全局变量
+        let gameState;
+        let uiComponents;
+        let ghosts = [];
+        let ui = {};
+        let ghostSpawner;
+        let toolEffects; // 工具特效系统
+
+        function preload() {
+            // 隐藏加载界面
+            this.load.on('complete', () => {
+                const loadingOverlay = document.getElementById('loadingOverlay');
+                loadingOverlay.style.opacity = '0';
+                setTimeout(() => {
+                    loadingOverlay.style.display = 'none';
+                }, 500);
+            });
+        }
+
+        function create() {
+            gameState = new GameState();
+            this.gameState = gameState;
+            
+            uiComponents = new UIComponents(this);
+            this.uiComponents = uiComponents;
+            
+            // 初始化工具特效系统
+            toolEffects = new ToolEffectSystem(this);
+            
+            createSceneBackground.call(this);
+            createModernUI.call(this);
+            startGhostSpawning.call(this);
+            
+            // 初始化鼠标样式
+            toolEffects.updateCursor(gameState.currentTool);
+            
+            // 欢迎消息
+            uiComponents.createNotification('🎮 欢迎来到抓鬼世界!', 'info', 4000);
+        }
+        
+        function createSceneBackground() {
+            if (this.background) this.background.destroy();
+            
+            const currentScene = SCENES[gameState.currentScene];
+            const bg = this.add.graphics();
+            
+            // 创建渐变背景
+            bg.fillGradientStyle(
+                currentScene.background.from,
+                currentScene.background.from,
+                currentScene.background.to,
+                currentScene.background.to,
+                1
+            );
+            bg.fillRect(0, 0, 800, 600);
+            this.background = bg;
+            
+            // 场景标题
+            if (this.sceneTitle) this.sceneTitle.destroy();
+            this.sceneTitle = this.add.text(400, 40,
+                `${currentScene.emoji} ${currentScene.name} ${currentScene.emoji}`, {
+                fontSize: '28px',
+                fill: '#fff',
+                fontWeight: 'bold',
+                stroke: '#000',
+                strokeThickness: 3
+            }).setOrigin(0.5);
+            
+            // 添加标题动画
+            this.tweens.add({
+                targets: this.sceneTitle,
+                scaleX: 1.05,
+                scaleY: 1.05,
+                duration: 2000,
+                ease: 'Sine.easeInOut',
+                yoyo: true,
+                repeat: -1
+            });
+        }
+        
+        function createModernUI() {
+            // 主信息面板 - 移到左上角，减小尺寸
+            ui.mainPanel = uiComponents.createPanel(120, 80, 220, 140);
+            ui.mainPanel.setDepth(100);
+            
+            // 分数显示
+            ui.scoreText = this.add.text(-100, -55, `分数: ${gameState.score}`, {
+                fontSize: '14px',
+                fill: '#fff',
+                fontWeight: 'bold'
+            });
+            ui.mainPanel.add(ui.scoreText);
+            
+            // 等级显示
+            ui.levelText = this.add.text(-100, -35, `等级: ${gameState.level}`, {
+                fontSize: '12px',
+                fill: '#ecf0f1'
+            });
+            ui.mainPanel.add(ui.levelText);
+            
+            // 经验条
+            ui.expBar = uiComponents.createProgressBar(0, -15, 160, 6, 
+                gameState.experience / gameState.experienceToNext);
+            ui.mainPanel.add(ui.expBar);
+            
+            ui.expText = this.add.text(0, -15, `EXP: ${gameState.experience}/${gameState.experienceToNext}`, {
+                fontSize: '8px',
+                fill: '#bdc3c7'
+            }).setOrigin(0.5);
+            ui.mainPanel.add(ui.expText);
+            
+            // 金币显示
+            ui.coinsText = this.add.text(-100, 5, `💰 ${gameState.coins}`, {
+                fontSize: '12px',
+                fill: '#f39c12',
+                fontWeight: 'bold'
+            });
+            ui.mainPanel.add(ui.coinsText);
+            
+            // 当前工具显示
+            ui.toolText = this.add.text(-100, 25, `工具: ${gameState.tools[gameState.currentTool].name}`, {
+                fontSize: '10px',
+                fill: '#95a5a6'
+            });
+            ui.mainPanel.add(ui.toolText);
+            
+            // 当前场景显示
+            ui.sceneText = this.add.text(-100, 40, `场景: ${SCENES[gameState.currentScene].name}`, {
+                fontSize: '10px',
+                fill: '#95a5a6'
+            });
+            ui.mainPanel.add(ui.sceneText);
+            
+            // 连击显示
+            ui.comboText = this.add.text(-100, 55, `连击: ${gameState.combo}`, {
+                fontSize: '10px',
+                fill: gameState.combo > 0 ? '#e74c3c' : '#95a5a6',
+                fontWeight: gameState.combo > 0 ? 'bold' : 'normal'
+            });
+            ui.mainPanel.add(ui.comboText);
+            
+            // 工具栏
+            createToolbar.call(this);
+            
+            // 场景选择器
+            createSceneSelector.call(this);
+            
+            // 统计面板
+            createStatsPanel.call(this);
+        }
+        
+        function createToolbar() {
+            ui.toolPanel = uiComponents.createPanel(680, 120, 220, 180);
+            ui.toolPanel.setDepth(100);
+            
+            const title = this.add.text(0, -70, '🛠️ 捕鬼工具', {
+                fontSize: '14px',
+                fill: '#fff',
+                fontWeight: 'bold'
+            }).setOrigin(0.5);
+            ui.toolPanel.add(title);
+            
+            ui.toolButtons = [];
+            
+            gameState.tools.forEach((tool, index) => {
+                const x = -75 + (index % 2) * 75;
+                const y = -35 + Math.floor(index / 2) * 55;
+                
+                const button = uiComponents.createButton(x, y, 70, 45, '', {
+                    color: tool.unlocked ? tool.color : UI_THEME.colors.dark,
+                    hoverColor: tool.unlocked ? 
+                        adjustBrightness(tool.color, 0.2) : 
+                        UI_THEME.colors.secondary
+                });
+                
+                // 工具图标
+                const icon = this.add.text(x, y - 6, tool.icon, {
+                    fontSize: '18px'
+                }).setOrigin(0.5);
+                
+                // 工具名称
+                const name = this.add.text(x, y + 8, tool.name, {
+                    fontSize: '9px',
+                    fill: '#fff',
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+                
+                // 成功率或价格
+                const info = this.add.text(x, y + 18, 
+                    tool.unlocked ? `${tool.rate}%` : `💰${tool.cost}`, {
+                    fontSize: '8px',
+                    fill: tool.unlocked ? '#27ae60' : '#f39c12',
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+                
+                ui.toolPanel.add([button, icon, name, info]);
+                
+                button.on('pointerdown', () => {
+                    if (tool.unlocked) {
+                        selectTool.call(this, index);
+                    } else {
+                        buyTool.call(this, index);
+                    }
+                });
+                
+                ui.toolButtons.push({ button, icon, name, info });
+            });
+        }
+        
+        function createSceneSelector() {
+            // 如果已经存在，先销毁
+            if (ui.scenePanel) {
+                ui.scenePanel.destroy();
+            }
+            
+            ui.scenePanel = uiComponents.createPanel(680, 320, 220, 160);
+            ui.scenePanel.setDepth(100);
+            
+            const title = this.add.text(0, -60, '🗺️ 场景选择', {
+                fontSize: '14px',
+                fill: '#fff',
+                fontWeight: 'bold'
+            }).setOrigin(0.5);
+            ui.scenePanel.add(title);
+            
+            ui.sceneButtons = [];
+            
+            SCENES.forEach((scene, index) => {
+                const x = -75 + (index % 2) * 75;
+                const y = -25 + Math.floor(index / 2) * 45;
+                
+                const isUnlocked = gameState.unlockedScenes[index];
+                const isCurrent = index === gameState.currentScene;
+                
+                const button = uiComponents.createButton(x, y, 70, 35, '', {
+                    color: isCurrent ? UI_THEME.colors.warning : 
+                           (isUnlocked ? UI_THEME.colors.primary : UI_THEME.colors.dark)
+                });
+                
+                const emoji = this.add.text(x, y - 6, scene.emoji, {
+                    fontSize: '14px'
+                }).setOrigin(0.5);
+                
+                const name = this.add.text(x, y + 6, scene.name, {
+                    fontSize: '9px',
+                    fill: '#fff',
+                    fontWeight: 'bold'
+                }).setOrigin(0.5);
+                
+                const status = this.add.text(x, y + 14, 
+                    isUnlocked ? (isCurrent ? '当前' : '点击') : `${scene.unlockLevel}级`, {
+                    fontSize: '7px',
+                    fill: '#bdc3c7'
+                }).setOrigin(0.5);
+                
+                ui.scenePanel.add([button, emoji, name, status]);
+                
+                if (isUnlocked && !isCurrent) {
+                    button.on('pointerdown', () => {
+                        switchScene.call(this, index);
+                    });
+                }
+                
+                ui.sceneButtons.push({ button, emoji, name, status });
+            });
+        }
+        
+        function createStatsPanel() {
+            ui.statsPanel = uiComponents.createPanel(120, 300, 220, 100);
+            ui.statsPanel.setDepth(100);
+            
+            const title = this.add.text(0, -35, '📊 游戏统计', {
+                fontSize: '12px',
+                fill: '#fff',
+                fontWeight: 'bold'
+            }).setOrigin(0.5);
+            ui.statsPanel.add(title);
+            
+            ui.statsText = this.add.text(0, -5, '', {
+                fontSize: '10px',
+                fill: '#ecf0f1',
+                align: 'center'
+            }).setOrigin(0.5);
+            ui.statsPanel.add(ui.statsText);
+            
+            updateStatsDisplay.call(this);
+        }
+        
+        function updateStatsDisplay() {
+            const stats = gameState.statistics;
+            const statsText = [
+                `捕获总数: ${stats.totalCaught}`,
+                `金币收入: ${stats.totalEarned}💰`,
+                `游戏时长: ${Math.floor(stats.playTime / 60)}分${stats.playTime % 60}秒`
+            ].join('\n');
+            
+            ui.statsText.setText(statsText);
+        }
+        
+        function selectTool(index) {
+            gameState.currentTool = index;
+            const tool = gameState.tools[index];
+            
+            // 更新工具按钮样式
+            ui.toolButtons.forEach((btn, i) => {
+                if (i === index) {
+                    btn.button.setScale(1.1);
+                } else {
+                    btn.button.setScale(1.0);
+                }
+            });
+            
+            // 更新鼠标样式
+            if (toolEffects) {
+                toolEffects.updateCursor(index);
+            }
+            
+            ui.toolText.setText(`工具: ${tool.name} (${tool.rate}%)`);
+            uiComponents.createNotification(`选择了 ${tool.name}`, 'info', 1500);
+        }
+        
+        function buyTool(index) {
+            const tool = gameState.tools[index];
+            
+            if (gameState.coins >= tool.cost) {
+                gameState.coins -= tool.cost;
+                tool.unlocked = true;
+                
+                // 更新按钮样式
+                const btn = ui.toolButtons[index];
+                btn.button.removeAllListeners();
+                
+                const newButton = uiComponents.createButton(0, 0, 80, 50, '', {
+                    color: tool.color,
+                    hoverColor: adjustBrightness(tool.color, 0.2)
+                });
+                
+                newButton.on('pointerdown', () => selectTool.call(this, index));
+                
+                btn.info.setText(`${tool.rate}%`);
+                btn.info.setFill('#27ae60');
+                
+                updateUI.call(this);
+                uiComponents.createNotification(`🎉 解锁了 ${tool.name}!`, 'success');
+                
+                // 自动选择新解锁的工具
+                selectTool.call(this, index);
+                
+                // 解锁特效
+                uiComponents.createParticleEffect(
+                    ui.toolPanel.x + btn.button.x,
+                    ui.toolPanel.y + btn.button.y,
+                    UI_THEME.colors.gold, 20
+                );
+            } else {
+                uiComponents.createNotification('💰 金币不足!', 'error');
+            }
+        }
+        
+        function switchScene(sceneIndex) {
+            if (gameState.switchScene(sceneIndex)) {
+                
+                // 清除当前鬼宠
+                ghosts.forEach(ghost => ghost.destroy());
+                ghosts = [];
+                
+                if (ghostSpawner) ghostSpawner.remove();
+                
+                // 切换场景
+                createSceneBackground.call(this);
+                updateUI.call(this);
+                startGhostSpawning.call(this);
+                
+                uiComponents.createNotification(`✨ 进入 ${SCENES[sceneIndex].name}`, 'info');
+                
+                // 场景切换特效
+                const overlay = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.5);
+                overlay.setDepth(1999);
+                
+                this.tweens.add({
+                    targets: overlay,
+                    alpha: 0,
+                    duration: 1000,
+                    onComplete: () => {
+                        if (overlay && overlay.active) {
+                            overlay.destroy();
+                        }
+                    }
+                });
+            }
+        }
+        
+        function startGhostSpawning() {
+            const currentScene = SCENES[gameState.currentScene];
+            
+            ghostSpawner = this.time.addEvent({
+                delay: currentScene.spawnRate,
+                callback: () => spawnGhost.call(this),
+                callbackScope: this,
+                loop: true
+            });
+        }
+        
+        function spawnGhost() {
+            if (ghosts.length >= 5) return; // 限制同时出现的鬼宠数量
+            
+            // 调整生成区域，避开UI面板
+            const x = Phaser.Math.Between(250, 580);
+            const y = Phaser.Math.Between(120, 480);
+            
+            const currentScene = SCENES[gameState.currentScene];
+            const rand = Math.random();
+            let typeIndex = 0;
+            
+            if (rand < currentScene.rareChance.legendary) typeIndex = 3;
+            else if (rand < currentScene.rareChance.legendary + currentScene.rareChance.epic) typeIndex = 2;
+            else if (rand < currentScene.rareChance.legendary + currentScene.rareChance.epic + currentScene.rareChance.rare) typeIndex = 1;
+            else typeIndex = 0;
+            
+            const ghost = new Ghost(this, x, y, typeIndex);
+            ghosts.push(ghost);
+        }
+        
+        function updateUI() {
+            ui.scoreText.setText(`分数: ${gameState.score}`);
+            ui.levelText.setText(`等级: ${gameState.level}`);
+            ui.coinsText.setText(`💰 ${gameState.coins}`);
+            ui.sceneText.setText(`场景: ${SCENES[gameState.currentScene].name}`);
+            
+            // 更新连击显示
+            ui.comboText.setText(`连击: ${gameState.combo}`);
+            ui.comboText.setFill(gameState.combo > 0 ? '#e74c3c' : '#95a5a6');
+            ui.comboText.setFontStyle(gameState.combo > 0 ? 'bold' : 'normal');
+            
+            // 更新经验条
+            const expProgress = gameState.experience / gameState.experienceToNext;
+            ui.expBar.updateProgress(expProgress);
+            ui.expText.setText(`EXP: ${gameState.experience}/${gameState.experienceToNext}`);
+            
+            // 更新统计
+            updateStatsDisplay.call(this);
+            
+            // 检查场景解锁（但不重复显示通知，因为在升级时已经处理了）
+            const unlockResult = gameState.checkSceneUnlocks();
+            
+            // 如果有新解锁的场景，重新创建场景选择器
+            if (unlockResult.unlocked) {
+                createSceneSelector.call(this);
+            }
+        }
+
+        function update() {
+            // 清理已销毁的鬼宠
+            ghosts = ghosts.filter(ghost => {
+                if (!ghost || !ghost.container || !ghost.container.active) {
+                    // 确保完全清理
+                    if (ghost && ghost.destroy) {
+                        try {
+                            ghost.destroy();
+                        } catch (e) {
+                            // 忽略销毁错误
+                        }
+                    }
+                    return false;
+                }
+                return true;
+            });
+            
+            // 更新游戏时间
+            if (gameState && gameState.statistics) {
+                gameState.statistics.playTime++;
+            }
+        }
+
+        // 辅助函数
+        function adjustBrightness(color, factor) {
+            const r = Math.min(255, ((color >> 16) & 0xFF) * (1 + factor));
+            const g = Math.min(255, ((color >> 8) & 0xFF) * (1 + factor));
+            const b = Math.min(255, (color & 0xFF) * (1 + factor));
+            return (Math.floor(r) << 16) | (Math.floor(g) << 8) | Math.floor(b);
+        }
+
+        const game = new Phaser.Game(config);
+        
+
+    </script>
+</body>
+</html>
